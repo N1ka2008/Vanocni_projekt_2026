@@ -3,3 +3,6 @@ class doctor:
         self.name = name
         self.surname = surname
         self.qualifications = set(qualifications)
+
+    def full_name(self):
+        return self.name + " " + self.surname

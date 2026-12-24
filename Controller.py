@@ -31,9 +31,46 @@ class Controller:
             self.choose(names, k, i + 1, current, result)
             current.pop()
 
+    def make_tasks(self):
+        """Vrati vsechny platne obsazeni prvniho slotu => zacatky rozpisu"""
+        choices = []
+        self.choose(self.Problem.doctors(), self.Problem.slots[0][2], 0, [], choices)
+        tasks = []
+        for choice in choices:
+            schedule = [set(choice)] + [set() for _ in self.Problem.slots[1:]]
+            if self.Problem.is_valid(schedule):
+                tasks.append(choice)
+        return tasks
 
     def start(self):
-        pass
+        if len(self.solvers) > 0:
+            raise ValueError("Computation is already running")
+        if len(self.Problem.slots) == 0:
+            raise ValueError("There are no slots to plan")
+
+        self.task_queue = Queue()
+        self.result_queue = Queue()
+        self.pause = Event()
+        self.stop = Event()
+        self.counter = Value("i", 0)
+        self.pause.set()
+        self.solutions = []
+
+        for task in self.make_tasks():
+            self.task_queue.put(task)
+        for _ in range(self.settings.n_solvers):
+            self.task_queue.put(None)        # None = solver skonci
+
+        for i in range(self.settings.n_solvers):
+            solver = Solution(i, self.problem, self.settings, self.task_queue,
+                            self.result_queue, self.pause,
+                            self.stop, self.counter)
+            solver.start()
+            self.solvers.append(solver)
+
+        self.start_time = time.time()
+        self.log(f"started: {self.settings.describe()}")
+
 
     def pause_ev(self):
         if len(self.solvers) == 0:
@@ -62,6 +99,18 @@ class Controller:
     def restart(self):
         self.stop_ev()
         self.start()
+
+    def is_finished(self):
+        if len(self.solvers) == 0:
+            return True
+        if self.Settings.mode == "LIMIT" and self.counter.value >= self.Settings.limit_n:
+            return True
+        if self.Settings.mode == "TIMEOUT" and time.time() - self.start_time > self.Settings.timeout_sec:
+            return True
+        for solver in self.solvers:
+            if solver.is_alive():
+                return False
+        return True
 
     def status(self):
         if len(self.solvers) == 0:

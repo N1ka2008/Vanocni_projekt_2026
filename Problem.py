@@ -29,11 +29,11 @@ class Problem:
         for d in hospital["doctors"]:
             if "name" not in d or "surname" not in d:
                 raise ValueError("A doctor does not have a name or a surname")
-            full_name = d["name"] + " " + d["surname"]
-            if full_name in names:
-                raise ValueError(f"Doctor {full_name} is loaded more than once")
-            names.append(full_name)
-            doctors.append(doctor(d["name"], d["surname"], d.get("qualifications", [])))
+            doctor = doctor(d["name"], d["surname"], d.get("qualifications", []))
+            if doctor.full_name() in names:
+                raise ValueError(f"Doctor {doctor.full_name()} is listed more than once")
+            names.append(doctor.full_name())
+            doctors.append(doctor)
 
 
         slots = []
@@ -56,7 +56,7 @@ class Problem:
     def doctor_names(self):
         names = []
         for name in self.doctors:
-            names.append(doctor.name + " " + doctor.surname)
+            names.append(doctor.full_name())
         return names
 
     def candidates(self, schedule, slot_index):
