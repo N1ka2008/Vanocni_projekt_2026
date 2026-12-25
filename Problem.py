@@ -1,6 +1,6 @@
 import json
 import os
-from Doctor import doctor
+from Doctor import Doctor
 
 class Problem:
     def __init__(self, doctors, slots, rules=None):
@@ -29,7 +29,7 @@ class Problem:
         for d in hospital["doctors"]:
             if "name" not in d or "surname" not in d:
                 raise ValueError("A doctor does not have a name or a surname")
-            doctor = doctor(d["name"], d["surname"], d.get("qualifications", []))
+            doctor = Doctor(d["name"], d["surname"], d.get("qualifications", []))
             if doctor.full_name() in names:
                 raise ValueError(f"Doctor {doctor.full_name()} is listed more than once")
             names.append(doctor.full_name())
@@ -40,8 +40,8 @@ class Problem:
         for s in hospital["slots"]:
             if len(s) != 3:
                 raise ValueError(f"Shift {s} must have 3 values : day, type, need")
-            if s[1] != "day" and s[1] != "night":
-                raise ValueError(f"Shift {s}: type must be 'day' or 'night'")
+            if s[1] != "D" and s[1] != "N":
+                raise ValueError(f"Shift {s}: type must be 'D' or 'N'")
             if s[2] <= 0:
                 raise ValueError(f"Shift {s}: need cannot be less than 0")
             slots.append(tuple(s))
@@ -55,7 +55,7 @@ class Problem:
 
     def doctor_names(self):
         names = []
-        for name in self.doctors:
+        for doctor in self.doctors:
             names.append(doctor.full_name())
         return names
 
@@ -65,6 +65,84 @@ class Problem:
             if name not in schedule[slot_index]:
                 result.append(name)
         return result
+
+    def is_valid(self, schedule):
+        if len(schedule) != len(self.slots):
+            return False
+        for i in range(len(self.slots)):
+            if len(schedule[i]) > self.slots[i][2]:
+                return False
+        tools = self.make_tools(schedule)
+        for rule in self.rules:
+            if not eval(rule, tools):
+                return False
+        return True
+
+    def make_tools(self, schedule):
+        slots = self.slots
+        doctors = self.doctors
+
+        def shifts(name, kind=None):
+            count = 0
+            for i in range(len(schedule)):
+                if name in schedule[i] and (kind is None or slots[i][1] == kind):
+                    count += 1
+            return count
+
+        def never(name, days=None, kind=None):
+            for i in range(len(schedule)):
+                if name in schedule[i]:
+                    if (days is None or slots[i][0] in days) and (kind is None or slots[i][1] == kind):
+                        return False
+            return True
+
+        def only(name, kind):
+            return shifts(name) == shifts(name, kind)
+
+        def not_together(a, b):
+            for people in schedule:
+                if a in people and b in people:
+                    return False
+            return True
+
+        def max_per_day(n):
+            for i in range(len(schedule)):
+                for name in schedule[i]:
+                    count = 0
+                    for j in range(len(schedule)):
+                        if name in schedule[j] and slots[j][0] == slots[i][0]:
+                            count += 1
+                    if count > n:
+                        return False
+            return True
+
+        def no_day_after_night():
+            for i in range(len(schedule)):
+                for j in range(len(schedule)):
+                    if slots[i][1] == "N" and slots[j][1] == "D" and slots[j][0] == slots[i][0] + 1:
+                        if schedule[i] & schedule[j]:
+                            return False
+            return True
+
+        def complete():
+            for i in range(len(slots)):
+                if len(schedule[i]) < slots[i][2]:
+                    return False
+            return True
+
+        def has(name, qualification):
+            for doctor in doctors:
+                if doctor.full_name() == name:
+                    return doctor.has_qualification(qualification)
+            return False
+
+        return {"__builtins__": {}, "schedule": schedule, "slots": slots,
+                "shifts": shifts, "never": never, "only": only,
+                "not_together": not_together, "max_per_day": max_per_day,
+                "no_day_after_night": no_day_after_night,
+                "complete": complete, "has": has,
+                "len": len, "all": all, "any": any, "sum": sum,
+                "set": set, "range": range, "enumerate": enumerate}
 
 
 
