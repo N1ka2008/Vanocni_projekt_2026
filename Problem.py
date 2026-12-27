@@ -2,13 +2,14 @@ import json
 import os
 from Doctor import Doctor
 
+
 class Problem:
     def __init__(self, doctors, slots, rules=None):
-        self.doctors = doctors  # list[Doctor]
-        self.slots = slots  # list[(den, druh, potreba)], např. (0, "D", 2)
-        self.rules = rules or []  # zatím prázdné, řeší se na konec
+        self.doctors = doctors
+        self.slots = slots
+        self.rules = rules or []
 
-
+    @staticmethod
     def from_file(path):
         if not os.path.exists(path):
             raise ValueError(f"File {path} does not exist")
@@ -17,12 +18,12 @@ class Problem:
             try:
                 hospital = json.load(file)
             except json.JSONDecodeError as e:
-                raise ValueError(f"Wrong JSON format")
+                raise ValueError(f"Wrong JSON format: {e}")
 
         if "doctors" not in hospital:
-            raise ValueError(f"there are no doctors in {path}")
+            raise ValueError(f"There are no doctors in {path}")
         if "slots" not in hospital:
-            raise ValueError(f"there are no slots in {path}")
+            raise ValueError(f"There are no slots in {path}")
 
         names = []
         doctors = []
@@ -35,23 +36,31 @@ class Problem:
             names.append(doctor.full_name())
             doctors.append(doctor)
 
-
         slots = []
         for s in hospital["slots"]:
             if len(s) != 3:
-                raise ValueError(f"Shift {s} must have 3 values : day, type, need")
+                raise ValueError(f"Shift {s} must have 3 values: day, type, need")
             if s[1] != "D" and s[1] != "N":
                 raise ValueError(f"Shift {s}: type must be 'D' or 'N'")
             if s[2] <= 0:
-                raise ValueError(f"Shift {s}: need cannot be less than 0")
+                raise ValueError(f"Shift {s}: need must be positive")
             slots.append(tuple(s))
 
-        rules = []
-        for r in hospital.get("rules", []):
-            rules.append(tuple(r))
+        rules = hospital.get("rules", [])
+        for rule in rules:
+            if not isinstance(rule, str):
+                raise ValueError(f"Rule {rule} must be a string")
 
-        return Problem(doctors, slots, rules)
+        problem = Problem(doctors, slots, rules)
 
+        empty = [set() for _ in slots]
+        for rule in rules:
+            try:
+                eval(rule, problem.make_tools(empty))
+            except Exception as e:
+                raise ValueError(f"Rule '{rule}' is wrong: {e}")
+
+        return problem
 
     def doctor_names(self):
         names = []
@@ -143,11 +152,3 @@ class Problem:
                 "complete": complete, "has": has,
                 "len": len, "all": all, "any": any, "sum": sum,
                 "set": set, "range": range, "enumerate": enumerate}
-
-
-
-
-
-
-
-

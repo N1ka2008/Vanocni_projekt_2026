@@ -1,8 +1,11 @@
+import os
 from Problem import Problem
 from Settings import Settings
 from Controller import Controller
 
 PATH = "nemocnice.json"
+EXPORT_PATH = "rozpisy.txt"
+DAYS = ["Po", "Út", "St", "Čt", "Pá", "So", "Ne"]
 settings = Settings()
 
 
@@ -24,60 +27,79 @@ def show_solutions(controller):
             print(f"  day {slot[0]} {slot[1]}: {', '.join(sorted(doctors))}")
 
 
-def change_settings():
-    print(settings.describe())
-    print("a mode  b limit  c timeout  d solvers")
-    choice = input("> ")
-    if choice == "a":
-        settings.set_mode(input("UNLIMITED / LIMIT / TIMEOUT: "))
-    elif choice == "b":
+def export(controller):
+    controller.collect_results()
+    if len(controller.solutions) == 0:
+        print("Nothing to export")
+        return
+    problem = controller.problem
+    with open(EXPORT_PATH, "w", encoding="utf-8") as f:
+        f.write(f"Found schedules: {len(controller.solutions)}\n")
+        for number, schedule in enumerate(controller.solutions, 1):
+            f.write(f"\nSchedule {number}\n")
+            for slot, doctors in zip(problem.slots, schedule):
+                f.write(f"  {DAYS[slot[0] % 7]} {slot[0] + 1} {slot[1]}: {', '.join(sorted(doctors))}\n")
+    print(f"Saved to {EXPORT_PATH}")
+
+
+def change_mode():
+    mode = input("UNLIMITED / LIMIT / TIMEOUT: ").upper()
+    settings.set_mode(mode)
+    if mode == "LIMIT":
         settings.set_limit(int(input("limit: ")))
-    elif choice == "c":
+    if mode == "TIMEOUT":
         settings.set_timeout(int(input("timeout (s): ")))
-    elif choice == "d":
-        settings.set_solvers(int(input("solvers: ")))
+    print(settings.describe())
+
+
+def change_solvers():
+    settings.set_solvers(int(input("solvers: ")))
     print(settings.describe())
 
 
 def menu(controller):
     while True:
-        if controller.is_finished():
-            controller.stop_ev()
-        print("\n1 start  2 pause  3 resume  4 status  5 restart")
-        print("6 results  7 reload file  8 settings  0 exit")
+        print("\n" + settings.describe())
+        print("1 start  2 pause  3 resume  4 status  5 restart")
+        print("6 results  7 reload file  8 mode  9 solvers  10 export  0 exit")
         choice = input("> ")
         try:
-            if choice == "1":
-                controller.start()
-            elif choice == "2":
-                controller.pause()
-            elif choice == "3":
-                controller.resume()
-            elif choice == "4":
-                print(controller.status())
-            elif choice == "5":
-                controller.restart()
-            elif choice == "6":
-                show_solutions(controller)
-            elif choice == "7":
-                new_controller = load(PATH)
-                if new_controller is not None:
-                    controller.stop_ev()
-                    controller = new_controller
-            elif choice == "8":
-                change_settings()
-            elif choice == "0":
-                controller.stop_ev()
-                break
-            else:
-                print("Unknown option")
+            match choice:
+                case "1":
+                    controller.start()
+                case "2":
+                    controller.pause()
+                case "3":
+                    controller.resume()
+                case "4":
+                    print(controller.status())
+                case "5":
+                    controller.restart()
+                case "6":
+                    show_solutions(controller)
+                case "7":
+                    new_controller = load(PATH)
+                    if new_controller is not None:
+                        controller.stop()
+                        controller = new_controller
+                case "8":
+                    change_mode()
+                case "9":
+                    change_solvers()
+                case "10":
+                    export(controller)
+                case "0":
+                    controller.stop()
+                    break
+                case _:
+                    print("Unknown option")
         except ValueError as e:
             print("Error:", e)
 
 
 if __name__ == "__main__":
-    settings.set_mode("LIMIT")
-    settings.set_limit(5)
+    if os.path.exists(EXPORT_PATH):
+        os.remove(EXPORT_PATH)
     controller = load(PATH)
     if controller is not None:
         menu(controller)

@@ -1,7 +1,9 @@
 import time
 import queue
-from multiprocessing import Queue, Event, Value
+import threading
+from multiprocessing import Queue, Event, Value, Array
 from Solution import Solution
+
 
 class Controller:
     def __init__(self, problem, settings):
@@ -10,19 +12,21 @@ class Controller:
         self.solvers = []
         self.solutions = []
         self.start_time = None
-        # sdílené objekty, vytvoří se až v start()
+        self.end_time = None
+        self.run_id = 0
+        self.total_tasks = 0
         self.task_queue = None
         self.result_queue = None
-        self.pause = None  # set = bez, clear = pauza
-        self.stop = None # set = skonci
-        self.counter = None
+        self.pause_event = None
+        self.stop_event = None
+        self.found_counter = None
+        self.progress = None
 
     def log(self, text):
         with open("log.txt", "a", encoding="utf-8") as f:
             f.write(f"{time.time()} controller: {text}\n")
-     
+
     def choose(self, names, k, start, current, result):
-        """Rekurzivne vybere z jmen bez opakovani."""
         if len(current) == k:
             result.append(list(current))
             return
@@ -32,103 +36,128 @@ class Controller:
             current.pop()
 
     def make_tasks(self):
-        """Vrati vsechny platne obsazeni prvniho slotu => zacatky rozpisu"""
         choices = []
-        self.choose(self.Problem.doctors(), self.Problem.slots[0][2], 0, [], choices)
+        self.choose(self.problem.doctor_names(), self.problem.slots[0][2], 0, [], choices)
         tasks = []
         for choice in choices:
-            schedule = [set(choice)] + [set() for _ in self.Problem.slots[1:]]
-            if self.Problem.is_valid(schedule):
+            schedule = [set(choice)] + [set() for _ in self.problem.slots[1:]]
+            if self.problem.is_valid(schedule):
                 tasks.append(choice)
         return tasks
 
     def start(self):
         if len(self.solvers) > 0:
             raise ValueError("Computation is already running")
-        if len(self.Problem.slots) == 0:
+        if len(self.problem.slots) == 0:
             raise ValueError("There are no slots to plan")
 
+        self.run_id += 1
         self.task_queue = Queue()
         self.result_queue = Queue()
-        self.pause = Event()
-        self.stop = Event()
-        self.counter = Value("i", 0)
-        self.pause.set()
+        self.pause_event = Event()
+        self.stop_event = Event()
+        self.found_counter = Value("i", 0)
+        self.progress = Array("i", self.settings.n_solvers)
+        self.pause_event.set()
         self.solutions = []
+        self.end_time = None
 
-        for task in self.make_tasks():
+        tasks = self.make_tasks()
+        self.total_tasks = len(tasks)
+        for task in tasks:
             self.task_queue.put(task)
         for _ in range(self.settings.n_solvers):
-            self.task_queue.put(None)        # None = solver skonci
+            self.task_queue.put(None)
 
         for i in range(self.settings.n_solvers):
             solver = Solution(i, self.problem, self.settings, self.task_queue,
-                            self.result_queue, self.pause,
-                            self.stop, self.counter)
+                            self.result_queue, self.pause_event,
+                            self.stop_event, self.found_counter, self.progress)
             solver.start()
             self.solvers.append(solver)
 
         self.start_time = time.time()
         self.log(f"started: {self.settings.describe()}")
+        threading.Thread(target=self.watch, args=(self.run_id,), daemon=True).start()
 
+    def watch(self, run_id):
+        while self.run_id == run_id:
+            time.sleep(0.5)
+            if self.run_id == run_id and self.is_finished():
+                self.stop()
+                print("\n" + self.summary())
+                return
 
-    def pause_ev(self):
+    def pause(self):
         if len(self.solvers) == 0:
             raise ValueError("Nothing is running")
-        self.pause.clear()
+        self.pause_event.clear()
         self.log("paused")
-
-    def stop_ev(self):
-        if len(self.solvers) == 0:
-            return
-        self.pause.set()  # probudi pausnute solvery
-        self.stop.set()
-        for solver in self.solvers:
-            solver.terminate()  # ukonci proces
-            solver.join()
-        self.collect_results()
-        self.solvers = []
-        self.log("stopped")
 
     def resume(self):
         if len(self.solvers) == 0:
             raise ValueError("Nothing is running")
-        self.pause.set()
+        self.pause_event.set()
         self.log("resumed")
 
+    def stop(self):
+        if len(self.solvers) == 0:
+            return
+        self.run_id += 1
+        self.stop_event.set()
+        self.pause_event.set()
+        for solver in self.solvers:
+            solver.terminate()
+            solver.join()
+        self.collect_results()
+        self.solvers = []
+        self.end_time = time.time()
+        self.log("stopped")
+
     def restart(self):
-        self.stop_ev()
+        self.stop()
         self.start()
+
+    def collect_results(self):
+        if self.result_queue is None:
+            return
+        while True:
+            try:
+                self.solutions.append(self.result_queue.get(timeout=0.2))
+            except queue.Empty:
+                break
 
     def is_finished(self):
         if len(self.solvers) == 0:
             return True
-        if self.Settings.mode == "LIMIT" and self.counter.value >= self.Settings.limit_n:
-            return True
-        if self.Settings.mode == "TIMEOUT" and time.time() - self.start_time > self.Settings.timeout_sec:
+        if self.settings.mode == "TIMEOUT" and time.time() - self.start_time > self.settings.timeout_sec:
             return True
         for solver in self.solvers:
             if solver.is_alive():
                 return False
         return True
 
+    def summary(self):
+        seconds = round(self.end_time - self.start_time, 1)
+        found = len(self.solutions)
+        complete = sum(self.progress) == self.total_tasks
+        if found == 0 and complete:
+            return f"No valid schedule exists ({seconds} s)"
+        if complete:
+            return f"Found all {found} valid schedule(s) ({seconds} s)"
+        return f"Found {found} schedule(s) in {seconds} s, search was not complete (limit / timeout / stopped)"
+
     def status(self):
         if len(self.solvers) == 0:
+            if self.end_time is not None:
+                return self.summary()
             return "Not running"
         self.collect_results()
-        alive = 0
+        state = "running" if self.pause_event.is_set() else "paused"
+        elapsed = round(time.time() - self.start_time)
+        lines = [f"{state}, found: {self.found_counter.value}, time: {elapsed} s, "
+                 f"tasks done: {sum(self.progress)}/{self.total_tasks}"]
         for solver in self.solvers:
-            if solver.is_alive():
-                alive += 1
-        state = "running" if self.pause.is_set() else "paused"
-        passed_time = round(time.time() - self.start_time)
-        return (f"{state}, solvers alive: {alive}/{len(self.solvers)}, "
-                f"found: {self.counter.value}, time: {passed_time} s")
-
-    def collect_results(self):
-        """Presune nalezene rozpisy do self.solutions."""
-        while True:
-            try:
-                self.solutions.append(self.result_queue.get_nowait())
-            except queue.Empty:
-                break
+            mark = "working" if solver.is_alive() else "finished"
+            lines.append(f"  solver {solver.solver_id}: {mark}, tasks done: {self.progress[solver.solver_id]}")
+        return "\n".join(lines)
