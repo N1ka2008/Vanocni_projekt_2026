@@ -44,7 +44,6 @@ class Controller:
             if self.problem.is_valid(schedule):
                 tasks.append(choice)
         return tasks
-
     def start(self):
         if len(self.solvers) > 0:
             raise ValueError("Computation is already running")
@@ -64,17 +63,18 @@ class Controller:
 
         tasks = self.make_tasks()
         self.total_tasks = len(tasks)
+
+        for i in range(self.settings.n_solvers):
+            solver = Solution(i, self.problem, self.settings, self.task_queue,
+                              self.result_queue, self.pause_event,
+                              self.stop_event, self.found_counter, self.progress)
+            solver.start()
+            self.solvers.append(solver)
+
         for task in tasks:
             self.task_queue.put(task)
         for _ in range(self.settings.n_solvers):
             self.task_queue.put(None)
-
-        for i in range(self.settings.n_solvers):
-            solver = Solution(i, self.problem, self.settings, self.task_queue,
-                            self.result_queue, self.pause_event,
-                            self.stop_event, self.found_counter, self.progress)
-            solver.start()
-            self.solvers.append(solver)
 
         self.start_time = time.time()
         self.log(f"started: {self.settings.describe()}")

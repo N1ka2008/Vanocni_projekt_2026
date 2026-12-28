@@ -17,6 +17,8 @@
   ],
   "rules": [
     "max_per_day(1)",
+    "no_back_to_back()",
+    "max_nights_per_week(3)",
     "no_day_after_night()",
     "never('Adam Novak', days=[0, 2])",
     "never('Barbora Svobodova', days=[5, 6])",

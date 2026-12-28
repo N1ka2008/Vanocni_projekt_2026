@@ -133,6 +133,24 @@ class Problem:
                             return False
             return True
 
+        def max_nights_per_week(n):
+            counts = {}
+            for i in range(len(schedule)):
+                if slots[i][1] == "N":
+                    week = slots[i][0] // 7
+                    for name in schedule[i]:
+                        key = (name, week)
+                        counts[key] = counts.get(key, 0) + 1
+                        if counts[key] > n:
+                            return False
+            return True
+
+        def no_back_to_back():
+            for i in range(len(schedule) - 1):
+                if schedule[i] & schedule[i + 1]:
+                    return False
+            return True
+
         def complete():
             for i in range(len(slots)):
                 if len(schedule[i]) < slots[i][2]:
@@ -143,12 +161,20 @@ class Problem:
             for doctor in doctors:
                 if doctor.full_name() == name:
                     return doctor.has_qualification(qualification)
+            return
+
+        def works(name, day):
+            for i in range(len(schedule)):
+                if name in schedule[i] and slots[i][0] == day:
+                    return True
             return False
 
         return {"__builtins__": {}, "schedule": schedule, "slots": slots,
                 "shifts": shifts, "never": never, "only": only,
                 "not_together": not_together, "max_per_day": max_per_day,
-                "no_day_after_night": no_day_after_night,
+                "no_day_after_night": no_day_after_night, "max_nights_per_week": max_nights_per_week,
+                "no_back_to_back": no_back_to_back,
                 "complete": complete, "has": has,
                 "len": len, "all": all, "any": any, "sum": sum,
-                "set": set, "range": range, "enumerate": enumerate}
+                "set": set, "range": range, "enumerate": enumerate,
+                "works": works, "min": min, "max": max, "names": [d.full_name() for d in doctors],}
