@@ -7,14 +7,14 @@ class Solution(Process):
         self.solver_id = solver_id
         self.problem = problem
         self.settings = settings
-        self.task_queue = task_queue  # prefixy rozpisu
-        self.result_queue = result_queue  # nalezene rozpisy -> hlavni proces
-        self.pause_event = pause_event  # set = bez, clear = pauza
-        self.stop_event = stop_event  # set = skonci
-        self.find_counter = find_counter  # sdilene Value("i")
+        self.task_queue = task_queue
+        self.result_queue = result_queue
+        self.pause_event = pause_event
+        self.stop_event = stop_event
+        self.find_counter = find_counter
         self.progress = progress
 
-    def run(self):  # vola se v novem procesu po start()
+    def run(self):
         self.log("started")
         while True:
             task = self.task_queue.get()

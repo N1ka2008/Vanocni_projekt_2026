@@ -1,10 +1,10 @@
 {
   "doctors": [
-    {"name": "Adam", "surname": "Novak"},
-    {"name": "Barbora", "surname": "Svobodova"},
-    {"name": "Cyril", "surname": "Dvorak"},
+    {"name": "Adam", "surname": "Novak", "qualifications": ["chirurgie"]},
+    {"name": "Barbora", "surname": "Svobodova", "qualifications": ["chirurgie"]},
+    {"name": "Cyril", "surname": "Dvorak", "qualifications": ["chirurgie", "ARO"]},
     {"name": "David", "surname": "Cerny"},
-    {"name": "Eva", "surname": "Mala"}
+    {"name": "Eva", "surname": "Mala", "qualifications": ["ARO"]}
   ],
   "slots": [
     [0, "D", 1], [0, "N", 1],
@@ -24,6 +24,14 @@
     "never('Barbora Svobodova', days=[5, 6])",
     "only('Cyril Dvorak', 'N')",
     "not complete() or shifts('David Cerny') >= 2",
-    "shifts('Eva Mala') <= 3"
+    "shifts('Eva Mala') <= 3",
+
+    "all(sum(1 for n in schedule[i] if has(n, 'chirurgie')) >= 1 for i in range(len(slots)) if len(schedule[i]) == slots[i][2])",
+    "all(any(has(n, 'ARO') for n in schedule[i]) for i in range(len(slots)) if slots[i][1] == 'N' and len(schedule[i]) == slots[i][2])",
+    "all('David Cerny' not in schedule[i] or len(schedule[i]) < slots[i][2] or len(schedule[i] & {'Adam Novak', 'Barbora Svobodova'}) > 0 for i in range(len(slots)))",
+    "never('Adam Novak', days=range(7, 14))",
+    "never('Barbora Svobodova', days=[0, 7, 14])",
+    "not complete() or max(shifts(n) for n in names) - min(shifts(n) for n in names) <= 2"
+
   ]
 }
