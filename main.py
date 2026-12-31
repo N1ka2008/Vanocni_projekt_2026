@@ -10,6 +10,12 @@ settings = Settings()
 
 
 def load(path):
+    """
+    Load the hospital file and create a controller for it. Prints an error instead of raising
+
+    :param path: path to the JSON file
+    :return: new controller, or None if the file is wrong
+    """
     try:
         problem = Problem.from_file(path)
     except ValueError as e:
@@ -20,6 +26,12 @@ def load(path):
 
 
 def show_solutions(controller):
+    """
+    Print all found schedules to the screen.
+
+    :param controller: controller holding the solutions
+    :return: None
+    """
     controller.collect_results()
     for number, schedule in enumerate(controller.solutions, 1):
         print(f"Solution {number}")
@@ -28,6 +40,12 @@ def show_solutions(controller):
 
 
 def export(controller):
+    """
+    Write all found schedules to EXPORT_PATH, overwriting the old content.
+
+    :param controller: controller holding the solutions
+    :return: None
+    """
     controller.collect_results()
     if len(controller.solutions) == 0:
         print("Nothing to export")
@@ -43,6 +61,12 @@ def export(controller):
 
 
 def change_mode():
+    """
+    Ask the user for a mode and its value (limit or timeout) and store it in the settings.
+
+    :return: None
+    :raises ValueError: on an invalid mode or a non-numeric value
+    """
     mode = input("UNLIMITED / LIMIT / TIMEOUT: ").upper()
     settings.set_mode(mode)
     if mode == "LIMIT":
@@ -53,11 +77,23 @@ def change_mode():
 
 
 def change_solvers():
+    """
+    Ask the user for the number of solver processes and store it in the settings.
+
+    :return: None
+    :raises ValueError: on an out-of-range or non-numeric value
+    """
     settings.set_solvers(int(input("solvers: ")))
     print(settings.describe())
 
 
 def menu(controller):
+    """
+    Main menu loop, runs until the user chooses 0
+
+    :param controller: controller of the current hospital
+    :return: None
+    """
     while True:
         print("\n" + settings.describe())
         print("1 start  2 pause  3 resume  4 status  5 restart")
