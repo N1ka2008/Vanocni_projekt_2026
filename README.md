@@ -52,11 +52,11 @@ flowchart LR
 Files and their responsibility:
 
 - `main.py`: console menu, loading of the file, export of results.
-- `Doctor.py` (`Doctor`): data about a doctor, i.e. name, surname and qualifications.
-- `Problem.py` (`Problem`): loads and validates the hospital file, generates candidates, checks the rules (`is_valid`).
-- `Settings.py` (`Settings`): run settings (mode, limit, timeout, number of processes) with validation.
-- `Controller.py` (`Controller`): runs in the main process; creates the shared objects, splits the work, starts and controls the workers and watches for the end.
-- `Solution.py` (`Solution`, inherits from `Process`): one worker process doing the backtracking search.
+- `Doctor.py`: data about a doctor, i.e. name, surname and qualifications.
+- `Problem.py`: loads and validates the hospital file, generates candidates, checks the rules (`is_valid`).
+- `Settings.py`: run settings (mode, limit, timeout, number of processes) with validation.
+- `Controller.py`: runs in the main process; creates the shared objects, splits the work, starts and controls the workers and watches for the end.
+- `Solution.py` (inherits from `Process`): one worker process doing the backtracking search.
 
 ### 2.2 Class diagram
 
